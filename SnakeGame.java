@@ -1,3 +1,4 @@
+// This SnakeGame class initializes the JFrame and adds a new GamePanel object to it.
 import javax.swing.*;
 
 public class SnakeGame {
