@@ -1,5 +1,5 @@
 enum CellType {
-    EMPTY, APPLE, SNAKE, WALL;
+    EMPTY, APPLE, SNAKE, WALL, SHELLY;
 }
 
 public class Cell {

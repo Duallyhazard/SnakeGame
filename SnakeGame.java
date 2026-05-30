@@ -2,6 +2,8 @@ import javax.swing.*;
 
 public class SnakeGame {
     public static void main(String[] args) {
+
+        // jframe stuff
         JFrame frame = new JFrame("snek");
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.setResizable(false);

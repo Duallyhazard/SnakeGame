@@ -1,18 +1,20 @@
 import java.awt.*;
 import javax.swing.*;
 import java.awt.event.*;
+import java.util.ArrayList;
 
 
-public class GamePanel extends JPanel implements ActionListener, KeyListener{
+public class GamePanel extends JPanel implements KeyListener{
     public static final int CELL_PIXEL_SIZE = 20;
     public static final int COLS = 30;
     public static final int ROWS = 30;
 
     private Cell[][] gameBoard;
-    private Cell foodCell;
     private Snake snake;
+    private Shelly shelly;
 
     Timer timer;
+    Timer shellyTimer;
 
     private int dx = 1;
     private int dy = 0;
@@ -21,6 +23,8 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener{
 
     private boolean running = false;
     private int score = 0;
+    private boolean isShelly = false;
+
 
 
     public GamePanel() {
@@ -33,13 +37,27 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener{
         initGame();
         running = true;
         // tick speed
-        timer = new Timer(100, this);
+        timer = new Timer(100, new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                tickSnake();
+            }
+        });
         timer.start();
 
+        // shelly move speed
+        shellyTimer = new Timer(1000, new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                tickShelly();
+            }
+        });
+        shellyTimer.start();
 
     }
 
     private void initGame() {
+
         // create empty board
         gameBoard = new Cell[ROWS][COLS];
 
@@ -52,8 +70,7 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener{
         }
 
         // create food
-        foodCell = gameBoard[6][7];
-        foodCell.setCellType(CellType.APPLE);
+        gameBoard[6][7].setCellType(CellType.APPLE);
 
         // create snake
         Cell snakeStartCell = gameBoard[ROWS/2][COLS/2];
@@ -69,21 +86,32 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener{
             gameBoard[0][j].setCellType(CellType.WALL);
             gameBoard[COLS - 1][j].setCellType(CellType.WALL);
         }
+
+        // create hypercharged Shelly
+        int x, y;
+        do {
+            x = (int)(Math.random() * ROWS);
+            y = (int)(Math.random() * COLS);
+
+
+        } while (gameBoard[x][y].getCellType() != CellType.EMPTY);
+        shelly = new Shelly(gameBoard[x][y]);
+
+
     }
 
     private void spawnFood() {
         int x, y;
+        // random cell; make sure it is an empty cell
         do {
-            x = (int)(Math.random() * 30);
-            y = (int)(Math.random() * 30);
+            x = (int)(Math.random() * ROWS);
+            y = (int)(Math.random() * COLS);
         } while (gameBoard[x][y].getCellType() != CellType.EMPTY);
 
         gameBoard[x][y].setCellType(CellType.APPLE);
-        foodCell = gameBoard[x][y];
     }
 
-    @Override
-    public void actionPerformed (ActionEvent a) {
+    public void tickSnake() {
         if (running == false) return;
 
         dx = nextDx;
@@ -100,7 +128,7 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener{
         }
 
         // move is safe!
-
+        // increase score and spawn food if ate food
         boolean ate = gameBoard[newHeadX][newHeadY].getCellType() == CellType.APPLE;
         if (ate) {
             score ++;
@@ -114,18 +142,63 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener{
         
     }
 
+    public void tickShelly() {
+        if (running == false) return;
+        // rand 0, 1, 2, 3
+        int movement = (int)(Math.random() * 4);
+        int newY, newX;
+        switch (movement) {
+            // up
+            case 0: 
+                newY = shelly.getCell().getY() - 1;
+                // same x, new y
+
+                if (newY >= 0 && gameBoard[shelly.getCell().getX()][newY].getCellType() ==
+            CellType.EMPTY)
+                    shelly.moveShelly(gameBoard[shelly.getCell().getX()][newY]);
+                break;
+            // down
+            case 1:
+                newY = shelly.getCell().getY() + 1;
+                // same x, new y
+                if (newY < COLS && gameBoard[shelly.getCell().getX()][newY].getCellType() ==
+            CellType.EMPTY)
+                    shelly.moveShelly(gameBoard[shelly.getCell().getX()][newY]);
+                break;
+            // left
+            case 2:
+                newX = shelly.getCell().getX() - 1;
+                // new x, same y
+                if (newX >= 0 && gameBoard[newX][shelly.getCell().getY()].getCellType() ==
+            CellType.EMPTY)
+                    shelly.moveShelly(gameBoard[newX][shelly.getCell().getY()]);
+                break;
+            // right
+            case 3:
+                newX = shelly.getCell().getX() + 1;
+                // new x, same y
+                if (newX < ROWS && gameBoard[newX][shelly.getCell().getY()].getCellType() ==
+            CellType.EMPTY)
+                    shelly.moveShelly(gameBoard[newX][shelly.getCell().getY()]);
+                break;
+        }  
+
+
+    }
     public boolean checkForCollision(int nx, int ny) {
-        if (gameBoard[nx][ny].getCellType() == CellType.WALL ||
-    gameBoard[nx][ny].getCellType() == CellType.SNAKE) {
+        CellType collidedType = gameBoard[nx][ny].getCellType();
+        if (collidedType == CellType.SHELLY) {
+            isShelly = true;
             return true;
         }
-        return false;
+        else if (collidedType == CellType.WALL || collidedType == CellType.SNAKE) {
+            return true;
+        }
+        else return false;
     }
 
     @Override
     public void keyTyped(KeyEvent e) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'keyTyped'");
     }
 
     @Override
@@ -160,6 +233,7 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener{
         case (KeyEvent.VK_R):
             if (!running) {
                 score = 0;
+                isShelly = false;
                 dx = 1;
                 dy = 0;
                 nextDx = 1;
@@ -174,15 +248,14 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener{
 
     @Override
     public void keyReleased(KeyEvent e) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'keyReleased'");
     }
 
 
     @Override
     protected void paintComponent(Graphics g) {
+        // clear background 
         super.paintComponent(g);
-
+        // draw all cells
         for (int i = 0; i < COLS; i++) {
             for (int j = 0; j < ROWS; j++) {
                 drawCell(gameBoard[i][j], g);
@@ -190,16 +263,20 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener{
         }
 
         g.setColor(Color.WHITE);
-        g.setFont(new Font("Arial", Font.ITALIC, 14));
+        Font scoreFont = new Font("Times New Roman", Font.BOLD, 18);
+        g.setFont(scoreFont);
         g.drawString("Score: " + score, 8, 18);
 
-        if (!running) drawGameOver(g);
+        if (!running) {
+            if (isShelly) drawShellyDeath(g);
+            else drawGameOver(g);
+        }
     }
 
     void drawCell(Cell cell, Graphics g) {
         int rectX = cell.getX() * CELL_PIXEL_SIZE;
         int rectY = cell.getY() * CELL_PIXEL_SIZE;
-
+        // set color, then fill/draw rect
         switch (cell.getCellType()) {
             case CellType.SNAKE:
                 if (cell == snake.getSnakeHead()) {
@@ -211,7 +288,7 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener{
                 }
                 break;
             case CellType.WALL:
-                g.setColor(Color.ORANGE);
+                g.setColor(Color.BLACK);
                 g.fillRect(rectX, rectY, CELL_PIXEL_SIZE, CELL_PIXEL_SIZE);
                 break;
             case CellType.APPLE:
@@ -219,19 +296,27 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener{
                 g.fillRect(rectX, rectY, CELL_PIXEL_SIZE, CELL_PIXEL_SIZE);
                 break;
             case CellType.EMPTY:
-                g.setColor(Color.GRAY);
+                g.setColor(Color.LIGHT_GRAY);
+                // only border
                 g.drawRect(rectX, rectY, CELL_PIXEL_SIZE, CELL_PIXEL_SIZE);
+                break;
+            case CellType.SHELLY:
+                g.setColor(Color.MAGENTA);
+                g.fillRect(rectX, rectY, CELL_PIXEL_SIZE, CELL_PIXEL_SIZE);
                 break;
         }
     }
 
     void drawGameOver(Graphics g) {
         g.setColor(new Color(0, 0, 0, 160));
-        g.fillRect(0, 0, getWidth(), getHeight());
+        g.fillRect(0, 0, CELL_PIXEL_SIZE*COLS, CELL_PIXEL_SIZE * ROWS);
 
         g.setColor(Color.RED);
         g.setFont(new Font("Algerian", Font.ITALIC, 40));
-        String loseMsg = "JONATHAN GD WINS";
+        String loseMsg;
+        if (isShelly)
+            loseMsg = "FANTÁSTICO!!!!!!";
+        else loseMsg = "JOHNATHAN GD WINS";
         
         FontMetrics fm = g.getFontMetrics();
         // draw lose text in middle
@@ -243,6 +328,96 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener{
         String scoreRestart = "Score: " + score + ". Press R to restart.";
         fm = g.getFontMetrics();
         g.drawString(scoreRestart, (getWidth() - fm.stringWidth(scoreRestart))/2, getHeight() / 2 + 30);
+    }
+
+    void drawShellyDeath(Graphics g) {
+        String direction;
+        int shelX = shelly.getCell().getX();
+        int shelY = shelly.getCell().getY();
+        // direction determination
+        if (gameBoard[shelX][shelY - 1] == snake.getSnakeHead()) direction = "Up";
+        else if (gameBoard[shelX][shelY + 1] == snake.getSnakeHead()) direction = "Down";
+        else if (gameBoard[shelX - 1][shelY] == snake.getSnakeHead()) direction = "Left";
+        else direction = "Right";
+
+        ArrayList<Cell> blastedCubicles = findBlastedCubicles(shelly.getCell().getX(), shelly.getCell().getY(), direction);
+        for (Cell c: blastedCubicles) {
+            g.setColor(Color.YELLOW);
+            g.fillRect(c.getX()*CELL_PIXEL_SIZE, c.getY()*CELL_PIXEL_SIZE, CELL_PIXEL_SIZE, CELL_PIXEL_SIZE);
+
+            
+        }
+        drawGameOver(g);
+    }
+
+    private void addIfWithinBounds(ArrayList<Cell> blasted, int x, int y) {
+        if (x >= 0 && x < ROWS && y >= 0 && y < COLS) {
+            blasted.add(gameBoard[x][y]);
+        }
+    }
+    
+    private ArrayList<Cell> findBlastedCubicles(int shellyX, int shellyY, String direction) {
+        ArrayList<Cell> blasted = new ArrayList<Cell>();
+        switch (direction) {
+            case "Up":
+                addIfWithinBounds(blasted, shellyX, shellyY -1);
+
+                addIfWithinBounds(blasted, shellyX, shellyY -2);
+                addIfWithinBounds(blasted, shellyX + 1, shellyY -2);
+                addIfWithinBounds(blasted, shellyX - 1, shellyY -2);
+
+                addIfWithinBounds(blasted, shellyX + 2, shellyY -3);
+                addIfWithinBounds(blasted, shellyX + 1, shellyY -3);
+                addIfWithinBounds(blasted, shellyX, shellyY -3);
+                addIfWithinBounds(blasted, shellyX - 1, shellyY -3);
+                addIfWithinBounds(blasted, shellyX - 2, shellyY -3);
+                break;
+            case "Down":
+                addIfWithinBounds(blasted, shellyX, shellyY + 1);
+
+                addIfWithinBounds(blasted, shellyX, shellyY +2);
+                addIfWithinBounds(blasted, shellyX + 1, shellyY +2);
+                addIfWithinBounds(blasted, shellyX - 1, shellyY +2);
+
+                addIfWithinBounds(blasted, shellyX + 2, shellyY +3);
+                addIfWithinBounds(blasted, shellyX + 1, shellyY +3);
+                addIfWithinBounds(blasted, shellyX, shellyY +3);
+                addIfWithinBounds(blasted, shellyX - 1, shellyY +3);
+                addIfWithinBounds(blasted, shellyX - 2, shellyY +3);
+                break;
+
+            case "Left":
+                addIfWithinBounds(blasted, shellyX -1, shellyY);
+
+                addIfWithinBounds(blasted, shellyX -2, shellyY +1);
+                addIfWithinBounds(blasted, shellyX -2 , shellyY );
+                addIfWithinBounds(blasted, shellyX -2, shellyY -1);
+
+                addIfWithinBounds(blasted, shellyX -3, shellyY +2);
+                addIfWithinBounds(blasted, shellyX -3, shellyY +1);
+                addIfWithinBounds(blasted, shellyX -3, shellyY );
+                addIfWithinBounds(blasted, shellyX -3, shellyY -1);
+                addIfWithinBounds(blasted, shellyX -3, shellyY -2);
+                break;
+            case "Right":
+                addIfWithinBounds(blasted, shellyX +1, shellyY);
+
+                addIfWithinBounds(blasted, shellyX +2, shellyY +1);
+                addIfWithinBounds(blasted, shellyX +2 , shellyY );
+                addIfWithinBounds(blasted, shellyX +2, shellyY -1);
+
+                addIfWithinBounds(blasted, shellyX +3, shellyY +2);
+                addIfWithinBounds(blasted, shellyX +3, shellyY +1);
+                addIfWithinBounds(blasted, shellyX +3, shellyY );
+                addIfWithinBounds(blasted, shellyX +3, shellyY -1);
+                addIfWithinBounds(blasted, shellyX +3, shellyY -2);
+                break;
+        }
+
+        return blasted;
+
+
+
     }
 
 
